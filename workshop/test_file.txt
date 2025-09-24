@@ -1,0 +1,6 @@
+Test document content for AI analysis
+This is a sample VA Form 21-526EZ
+Veteran Name: John Doe
+SSN: 123-45-6789
+Disability Claimed: PTSD from service in Iraq
+Service Connection: Combat experience 2005-2007
