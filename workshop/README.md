@@ -6,9 +6,15 @@
 
 ### Prerequisites
 ```bash
+# (Recommended) Create and activate a virtual environment
+python3 -m venv venv
+source venv/bin/activate
+
 pip install -r requirements.txt
 # For OCR support: pip install pytesseract Pillow pdf2image
 ```
+
+# Update your API token in the environment or configuration as required for Groq/OpenAI access
 
 ### Usage
 ```bash
@@ -69,6 +75,4 @@ OCR Processing: Enabled
 🚨 MISSING MANDATORY DOCUMENTS:
 ❌ Medical Record
 ❌ Service Record
-
-🔴 RECOMMENDATION: RETURN FOR ADDITIONAL DOCUMENTATION
 ```
