@@ -346,7 +346,7 @@ def main():
                 # Peek into ZIP contents
                 with zipfile.ZipFile(tmp_path, 'r') as zip_ref:
                     file_list = zip_ref.namelist()
-                    st.info(f"📄 **Files:** {len(file_list)} documents")
+                    st.info(f"📄 veverve**Files:** {len(file_list)} documents")
                     
                     with st.expander("View file list"):
                         for file in file_list:

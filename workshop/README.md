@@ -14,7 +14,21 @@ pip install -r requirements.txt
 # For OCR support: pip install pytesseract Pillow pdf2image
 ```
 
-# Update your API token in the environment or configuration as required for Groq/OpenAI access
+### API Configuration
+
+1. Copy the example environment file:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+2. Edit `.env` and add your Groq API key:
+
+   ```bash
+   GROQ_API_KEY=your_actual_groq_api_key_here
+   ```
+
+   Get your API key from: <https://console.groq.com/keys>
 
 ### Usage
 ```bash
@@ -38,11 +52,12 @@ streamlit run claim_verification_ui.py
 
 ## 🎯 Features
 - **OCR Document Processing** - Reads PDFs, images, and scanned documents
-- **Intelligent Document Classification** - AI analyzes content to identify types
+- **Smart Content-Based Classification** - AI identifies document types from content (not just filenames)
 - **Advanced Quality Assessment** - AI evaluates completeness and quality
 - **Expert Analysis** - Simulates 20+ years VA experience
 - **Professional Reports** - Detailed analysis with AI insights
 - **Decision Making** - APPROVED/REJECTED/NEEDS_REVIEW with confidence
+- **Flexible File Naming** - Works with any filename (DD214.pdf, medical_exam.pdf, etc.)
 
 ## How It Works
 
