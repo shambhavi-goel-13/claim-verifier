@@ -13,6 +13,10 @@ import tempfile
 from typing import List, Dict, Optional
 from dataclasses import dataclass
 from enum import Enum
+from dotenv import load_dotenv
+
+# Load environment variables
+load_dotenv()
 
 # Enhanced file processing imports
 try:
@@ -54,7 +58,16 @@ class ClaimPacket:
 
 class AIOnlyVeteransClaimAgent:
     """AI-Only Veterans Claim Agent - No fallbacks, pure AI analysis"""
-    def __init__(self, api_key: str = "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"):
+    def __init__(self, api_key: str = None):
+        # Load API key from environment variable if not provided
+        if api_key is None:
+            api_key = os.getenv("GROQ_API_KEY")
+            if not api_key:
+                raise ValueError(
+                    "GROQ_API_KEY not found. Please set it in .env file or pass it as argument.\n"
+                    "Get your API key from: https://console.groq.com/keys"
+                )
+        
         self.client = OpenAI(
             api_key=api_key,  
             base_url="https://api.groq.com/openai/v1"
@@ -98,38 +111,96 @@ class AIOnlyVeteransClaimAgent:
             raise Exception(f"AI service unavailable: {e}")
 
     def classify_document_ai(self, filename: str, content: str) -> DocumentType:
-        """AI-powered document classification - AI ONLY"""
-        prompt = f"""You are a senior Veterans Affairs claims specialist with 15+ years of experience. Analyze this document with expert precision:
-
-DOCUMENT CONTEXT:
-Filename: {filename}
-Content Preview: {content[:800]}...
-
-CLASSIFICATION GUIDELINES:
-- va_form_21_526ez: Official VA application for disability compensation (look for form numbers, signature blocks, veteran info)
-- medical_record: Any medical documentation (diagnoses, treatment notes, exam results, lab reports, physician notes)
-- service_record: Military service documentation (DD-214, service medical records, personnel files)
-- nexus_letter: Medical opinion linking condition to military service (doctor's letter establishing connection)
-- buddy_statement: Witness statements from fellow service members or family (personal testimony)
-- disability_rating: VA rating decisions or C&P exam results (percentage ratings, schedular ratings)
-- unknown: Cannot determine type from available information
-
-ANALYSIS INSTRUCTIONS:
-1. Look for key indicators like form numbers, medical terminology, military language
-2. Consider context clues in headers, signatures, letterheads
-3. Identify specific phrases that indicate document purpose
-4. Cross-reference filename with content for consistency
-
-Based on your expert analysis, classify this document. Respond with ONLY the document type (no explanation):"""
+        """AI-powered document classification - CONTENT-FIRST ANALYSIS"""
         
-        ai_response = self._call_groq_ai(prompt, 150)
+        # Extended content preview for better analysis
+        content_preview = content[:2000] if len(content) > 2000 else content
         
-        # AI ONLY MODE - No fallback
+        prompt = f"""You are a senior Veterans Affairs claims specialist with 15+ years of experience. Analyze this document PRIMARILY based on its CONTENT, not the filename.
+
+DOCUMENT CONTENT (Primary Analysis Source):
+{content_preview}
+
+Filename (Secondary Reference Only): {filename}
+
+CLASSIFICATION GUIDELINES - Identify by CONTENT PATTERNS:
+
+1. va_form_21_526ez - VA Disability Compensation Form:
+   Key Content Indicators: "VA Form 21-526EZ", "Application for Disability Compensation", "Department of Veterans Affairs", 
+   veteran personal info sections, condition descriptions, service connection claims, signature blocks for veteran
+
+2. medical_record - Medical Documentation:
+   Key Content Indicators: patient identification, medical record numbers, diagnoses (ICD codes), treatment notes, 
+   vital signs, lab results, physician signatures, medical terminology (diagnosis, prognosis, symptoms), 
+   dates of examination/treatment, provider credentials (MD, DO, NP)
+
+3. service_record - Military Service Documentation:
+   Key Content Indicators: "DD Form 214", "Certificate of Release or Discharge", dates of service, 
+   military branch, rank/grade, MOS (Military Occupational Specialty), service dates (entry/separation), 
+   character of service/discharge, awards and decorations, service number or SSN
+
+4. nexus_letter - Medical Nexus Opinion:
+   Key Content Indicators: physician opinion linking condition to military service, phrases like "more likely than not", 
+   "as likely as not", "service-connected", "causally related to military service", medical rationale for connection,
+   review of service records and medical history, provider credentials and specialty
+
+5. buddy_statement - Witness Statement:
+   Key Content Indicators: first-person narrative, witness relationship to veteran, specific incident descriptions,
+   observations of veteran's symptoms/limitations, timeline of events, phrases like "I witnessed", "I observed",
+   personal testimony format, contact information of witness
+
+6. disability_rating - VA Rating Decision:
+   Key Content Indicators: percentage ratings (e.g., "30%", "50%", "100%"), diagnostic codes (e.g., "5010", "8520"),
+   "Rating Decision", "Board of Veterans Appeals", effective dates, schedular ratings, combined rating calculations
+
+7. unknown - Cannot determine from content
+
+CRITICAL ANALYSIS INSTRUCTIONS:
+1. READ THE CONTENT CAREFULLY - Look for specific terminology, phrases, and document structure
+2. PRIORITIZE CONTENT OVER FILENAME - The filename may be generic or incorrect
+3. Look for form numbers, headers, and official document identifiers in the text
+4. Identify professional language patterns (medical, legal, military)
+5. Check for signatures, dates, and official formatting cues in the content
+6. If content contains "DD214" or "DD Form 214" → service_record (regardless of filename)
+7. If content discusses medical opinions linking to service → nexus_letter
+8. If content contains VA form numbers or disability application language → va_form_21_526ez
+
+IMPORTANT: Base your classification 90% on content analysis and only 10% on filename hints.
+
+Respond with ONLY the document type from the list above (no explanation, no extra text):"""
+        
+        ai_response = self._call_groq_ai(prompt, 200)
+        
+        # AI ONLY MODE - Parse response
         response_lower = ai_response.strip().lower()
+        
+        # Match document types - be flexible with response format
         for doc_type in DocumentType:
             if doc_type.value in response_lower:
+                print(f"   🎯 Classified as: {doc_type.value}")
                 return doc_type
         
+        # If no exact match, try partial matching
+        if "va_form" in response_lower or "21-526" in response_lower or "526ez" in response_lower:
+            print(f"   🎯 Classified as: va_form_21_526ez (partial match)")
+            return DocumentType.VA_FORM_21_526EZ
+        elif "medical" in response_lower and "record" in response_lower:
+            print(f"   🎯 Classified as: medical_record (partial match)")
+            return DocumentType.MEDICAL_RECORD
+        elif "service" in response_lower and "record" in response_lower:
+            print(f"   🎯 Classified as: service_record (partial match)")
+            return DocumentType.SERVICE_RECORD
+        elif "nexus" in response_lower:
+            print(f"   🎯 Classified as: nexus_letter (partial match)")
+            return DocumentType.NEXUS_LETTER
+        elif "buddy" in response_lower or "statement" in response_lower:
+            print(f"   🎯 Classified as: buddy_statement (partial match)")
+            return DocumentType.BUDDY_STATEMENT
+        elif "rating" in response_lower or "disability" in response_lower:
+            print(f"   🎯 Classified as: disability_rating (partial match)")
+            return DocumentType.DISABILITY_RATING
+        
+        print(f"   ⚠️ Could not classify - marked as: unknown")
         return DocumentType.UNKNOWN
 
     def assess_document_quality_ai(self, document: Document, content: str) -> tuple:
